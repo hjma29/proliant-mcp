@@ -6,6 +6,14 @@ directly (see the README).
 
 ---
 
+## v0.34.0 — 2026-11-30
+
+### New Features
+- `ilo_power_cycle_record_start` and `ilo_power_cycle_record_status`: force one server off and on and record its iLO remote console (the HTML5 console in the iLO web UI) to an **mp4**, from the power-off until POST has stayed finished for 60 seconds, so the video shows the whole boot (no signal, BIOS POST, the HPE splash, and whatever the server ends in). Like the firmware update it is opt-in: the assistant never confirms, the user clicks the red button on a local page that shows the server's state and what will happen. Works on iLO 5, 6, 7 and 8 (the sign-in form is an iframe on iLO 5 and 6). The run continues without the chat, progress is saved for a sub-agent, and if the recording fails after the server was forced off it is powered back on. The video is saved under `~/.config/proliant-mcp/recordings/`; uploading it elsewhere is left to the user.
+- Needs the optional `console` extra (`uvx --python 3.13 "proliant-mcp[console]@latest"` or `pip install "proliant-mcp[console]"`): a browser driver and ffmpeg, kept out of the default install. Without it the start tool says how to install it and changes nothing.
+
+---
+
 ## v0.33.0 — 2026-11-28
 
 ### New Features

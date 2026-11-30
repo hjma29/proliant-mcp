@@ -18,7 +18,7 @@ from fastmcp.exceptions import ToolError
 import fake_mgmt as fake_mgmt_module
 from fake_ilo import FAKE_ILO, fake_ilo
 from fake_mgmt import fake_mgmt
-from proliant_mcp import chat_firmware, com, ilo_firmware, inventory_cache, lookup
+from proliant_mcp import chat_console, chat_firmware, com, console_record, ilo_firmware, inventory_cache, lookup
 from proliant_mcp import server as srv
 
 
@@ -1076,7 +1076,7 @@ async def test_tool_definitions_stay_small(mcp_client):
     async with mcp_client as c:
         tools = await c.list_tools()
     sizes = {t.name: len(json.dumps({"name": t.name, "description": t.description or "", "parameters": t.input_schema})) for t in tools}
-    assert sum(sizes.values()) <= 54_100, f"all tool definitions: {sum(sizes.values())} chars"  # +3,300 for com_list_activities, greenlake_audit_log and greenlake_list_devices, +850 for com_server_usage, +300 for its server option, +1000 for the 3 iLO firmware tools, +300 for list_servers generation/model, +1900 for refresh (no description) on the 37 cached read tools, +200 for poll_minutes, +1300 for com_list_memory, +1200 for the hardware filters of com_list_servers_table, +950 for nic_mode, linked_only and group_by, +100 for the iLO tools saying they are not the COM fleet
+    assert sum(sizes.values()) <= 54_700, f"all tool definitions: {sum(sizes.values())} chars"  # +3,300 for com_list_activities, greenlake_audit_log and greenlake_list_devices, +850 for com_server_usage, +300 for its server option, +1000 for the 3 iLO firmware tools, +300 for list_servers generation/model, +1900 for refresh (no description) on the 37 cached read tools, +200 for poll_minutes, +1300 for com_list_memory, +1200 for the hardware filters of com_list_servers_table, +950 for nic_mode, linked_only and group_by, +100 for the iLO tools saying they are not the COM fleet, +600 for the 2 power-cycle recording tools
     assert len(srv.INSTRUCTIONS) <= 3_800
     too_long = {t.name: len(t.description or "") for t in tools if len(t.description or "") > 600}
     assert not too_long, f"descriptions over 600 chars: {too_long}"
@@ -1565,3 +1565,132 @@ async def test_firmware_flash_survives_a_network_blip_and_a_stale_error_state(mc
     progress = ilo_firmware.Progress("gen12", "ilo7", "1.21.00", "1.24.00", [pkg], step=1)
     await ilo_firmware.flash(srv._servers()["gen12"], pkg, progress, lambda: None, srv._transport)
     assert progress.installed.startswith("1.24.00") and progress.phase == "verifying"
+
+
+_RESET = "/redfish/v1/Systems/1/Actions/ComputerSystem.Reset"
+
+
+class CyclingIlo:
+    """The fake iLO plus a Reset action: ForceOff powers it off, On plays the POST states a real boot goes through."""
+
+    def __init__(self) -> None:
+        self.power, self.post = "On", "InPostDiscoveryComplete"
+        self.script: list[str] = []
+        self.resets: list[str] = []
+        self.refuse_off = False  # ForceOff is accepted but the server stays On
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        authed = request.headers.get("X-Auth-Token") == "tok"
+        if request.method == "POST" and path == _RESET and authed:
+            kind = json.loads(request.read())["ResetType"]
+            self.resets.append(kind)
+            if kind == "ForceOff" and not self.refuse_off:
+                self.power, self.post, self.script = "Off", "PowerOff", []
+            elif kind == "On":
+                self.power, self.post = "On", "PowerOff"
+                self.script = ["InPost", "InPostDiscoveryStart", "InPostDiscoveryComplete"]
+            return httpx.Response(200, json={})
+        if request.method == "GET" and path == "/redfish/v1/Systems/1/" and authed:
+            if self.script:
+                self.post = self.script.pop(0)
+            return httpx.Response(200, json={**FAKE_ILO[path], "PowerState": self.power, "Oem": {"Hpe": {"PostState": self.post}},
+                                             "BootProgress": {"LastState": "OSRunning" if self.post == "InPostDiscoveryComplete" else "None"}})
+        return _fake(request)
+
+
+class FakeRecorder:
+    """Stands in for the browser: remembers what it was asked and writes a small video file."""
+
+    made: list["FakeRecorder"] = []
+
+    def __init__(self, directory, stem) -> None:
+        self.directory, self.stem, self.events = directory, stem, []
+        FakeRecorder.made.append(self)
+
+    async def start(self, server) -> None:
+        self.events.append("start")
+
+    async def stop(self) -> console_record.Recording:
+        self.events.append("stop")
+        self.directory.mkdir(parents=True, exist_ok=True)
+        video = self.directory / f"{self.stem}.mp4"
+        video.write_bytes(b"video")
+        return console_record.Recording(video)
+
+    async def abort(self) -> None:
+        self.events.append("abort")
+
+
+@pytest.fixture
+def cycling_ilo(mcp_client, monkeypatch):
+    ilo = CyclingIlo()
+    monkeypatch.setattr(srv, "_transport", httpx.MockTransport(ilo))
+    for name, value in (("POLL_SECONDS", 0), ("OFF_HOLD", 0), ("SETTLE_SECONDS", 0.05), ("OFF_TIMEOUT", 0.05)):
+        monkeypatch.setattr(console_record, name, value)
+    FakeRecorder.made = []
+    monkeypatch.setattr(chat_console, "make_recorder", FakeRecorder)
+    monkeypatch.setattr(chat_console, "_run", None)
+    return ilo
+
+
+async def test_power_cycle_record_powers_off_and_on_only_after_the_user_confirms_on_the_page(mcp_client, cycling_ilo, tmp_path):
+    async with mcp_client as c, httpx.AsyncClient() as browser:
+        step = (await c.call_tool("ilo_power_cycle_record_start", {"server": "gen12"})).structured_content
+        while step["status"] == "checking":
+            step = (await c.call_tool("ilo_power_cycle_record_status", {})).structured_content
+        assert step["status"] == "confirm_power_cycle" and "Do not choose for them" in step["next_step"]
+        page = (await browser.get(step["url"])).text
+        assert "Power cycle gen12" in page and "Forces the server off" in page and "power On, POST InPostDiscoveryComplete" in page
+        assert not cycling_ilo.resets and not FakeRecorder.made  # nothing is touched before the user clicks the red button
+
+        await browser.post(step["url"], data={"step": "confirm", "action": "start"})
+        for _ in range(40):
+            step = (await c.call_tool("ilo_power_cycle_record_status", {})).structured_content
+            if step["status"] != "recording":
+                break
+    assert step["status"] == "done", step
+    assert cycling_ilo.resets == ["ForceOff", "On"] and FakeRecorder.made[0].events == ["start", "stop"]
+    assert step["boot_settled"] is True and step["state"]["post"] == "InPostDiscoveryComplete"
+    assert step["video"].endswith(".mp4") and (tmp_path / ".config/proliant-mcp/recordings").is_dir()
+    assert {"powering off", "off", "powering on", "booting", "encoding"} <= set(step["phase_seconds"])
+    assert "SharePoint" in step["next_step"]
+    saved = json.loads((tmp_path / ".config/proliant-mcp/power-cycle-recording.json").read_text())
+    assert saved["status"] == "done"
+    other = chat_console._run
+    chat_console._run = None  # another proliant-mcp process (a sub-agent's) reads the saved progress
+    try:
+        from_file = await chat_console.status()
+    finally:
+        chat_console._run = other
+    assert from_file["from_file"] and from_file["status"] == "done"
+
+
+async def test_power_cycle_record_cancel_changes_nothing(mcp_client, cycling_ilo):
+    async with mcp_client as c, httpx.AsyncClient() as browser:
+        step = (await c.call_tool("ilo_power_cycle_record_start", {"server": "gen12"})).structured_content
+        while step["status"] == "checking":
+            step = (await c.call_tool("ilo_power_cycle_record_status", {})).structured_content
+        await browser.post(step["url"], data={"step": "confirm", "action": "cancel"})
+        step = (await c.call_tool("ilo_power_cycle_record_status", {})).structured_content
+    assert step["status"] == "cancelled" and not cycling_ilo.resets and not FakeRecorder.made
+
+
+async def test_power_cycle_record_powers_the_server_back_on_when_the_recording_fails_midway(mcp_client, cycling_ilo):
+    cycling_ilo.refuse_off = True  # ForceOff is sent but the server never goes off
+    progress = console_record.Progress("gen12")
+    recorder = FakeRecorder(console_record.recordings_dir(), "x")
+    with pytest.raises(console_record.RedfishError, match="did not power off"):
+        await console_record.record_power_cycle(srv._servers()["gen12"], recorder, progress, lambda: None, srv._transport)
+    assert progress.status == "failed" and "did not power off" in progress.error
+    assert cycling_ilo.resets == ["ForceOff", "On"]  # a failed recording never leaves the server off
+    assert recorder.events == ["start", "abort"]
+
+
+async def test_power_cycle_record_without_the_console_extra_says_how_to_install_it(mcp_client, cycling_ilo, monkeypatch):
+    monkeypatch.setattr(chat_console, "make_recorder", console_record.BrowserRecorder)
+    monkeypatch.setattr(console_record, "missing", lambda: console_record.INSTALL_HINT)
+    async with mcp_client as c:
+        with pytest.raises(ToolError, match=r"proliant-mcp\[console\]"):
+            await c.call_tool("ilo_power_cycle_record_start", {"server": "gen12"})
+    assert not cycling_ilo.resets

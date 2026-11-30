@@ -1,5 +1,5 @@
 """HPE compute MCP server: read-only tools for ProLiant iLO, Compute Ops Management and OneView,
-plus an opt-in iLO firmware update that the user picks and confirms on a local page."""
+plus two opt-in actions the user confirms on a local page: an iLO firmware update, and a power cycle with a recording of the iLO console."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from fastmcp.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from proliant_mcp import __version__, chat_api_clients, chat_bulk, chat_firmware, chat_inventory, chat_login, com, compat, fleet_table, ilo, ilo_firmware, inventory_cache, inventory_cli, login, lookup, oneview, snapshots, store, usage_stats
+from proliant_mcp import __version__, chat_api_clients, chat_bulk, chat_console, chat_firmware, chat_inventory, chat_login, com, compat, fleet_table, ilo, ilo_firmware, inventory_cache, inventory_cli, login, lookup, oneview, snapshots, store, usage_stats
 from proliant_mcp.com import ComClient, ComError
 from proliant_mcp.config import ComAccount, OneViewAppliance, Server, config_path, load_com, load_oneview, load_servers
 from proliant_mcp.oneview import OneViewClient, OneViewError
@@ -76,6 +76,7 @@ Find a server by name, serial number or IP: find_server. Count or list servers o
 One iLO server (name or IP from list_servers): get_server_summary (model, serial, BIOS, iLO version, power, health, OS), get_health, get_processors (CPUs and GPUs), get_memory, get_storage, get_network_adapters (MACs, links, firmware), get_firmware_inventory, get_event_log, get_ilo_info. All iLOs at once: get_fleet_summary, get_fleet_event_summary.
 OneView: oneview_get_appliance, oneview_list_enclosures, oneview_list_server_hardware, oneview_list_server_profiles (template compliance), oneview_list_alerts, oneview_list_interconnects, oneview_list_uplink_sets, oneview_list_firmware_baselines.
 iLO firmware: ilo_firmware_list_updates (latest version from HPE, steps, minutes); ilo_firmware_update_start to update (the user picks and confirms on a page), then ilo_firmware_update_status for live progress.
+Power cycle with a video: ilo_power_cycle_record_start (one server; the user confirms on a page), then ilo_power_cycle_record_status; the result is an mp4 of the iLO console from power off until the boot settles.
 
 Counts in results are exact: quote them. "unknown" means the source has no data, not that the part is absent. Never guess a value; if no tool covers it, say so."""
 
@@ -741,6 +742,19 @@ async def ilo_firmware_update_start(
 async def ilo_firmware_update_status() -> dict[str, Any]:
     """Progress of ilo_firmware_update_start: per server step, phase, flash_percent, minutes left."""
     return await chat_firmware.status()
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Power cycle a server and record its console", readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=True))
+async def ilo_power_cycle_record_start(server: ServerName) -> dict[str, Any]:
+    """Force one server off and on, recording its iLO console to an mp4 until it boots. The user confirms on a local
+    page (show its url; never confirm for them). Needs the console extra. About 5-10 min; then poll the status tool."""
+    return await chat_console.start(_resolve(server), _transport)
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def ilo_power_cycle_record_status() -> dict[str, Any]:
+    """Progress of ilo_power_cycle_record_start: phase, server state, mp4 path when done."""
+    return await chat_console.status()
 
 
 # ── HPE Compute Ops Management (GreenLake) ────────────────────────────────────

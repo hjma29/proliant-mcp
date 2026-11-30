@@ -99,7 +99,7 @@ class RedfishClient:
         return resp.json() if resp.content else {}
 
     async def post(self, uri: str, body: dict[str, Any]) -> dict[str, Any]:
-        """POST a Redfish action. Only the opt-in firmware update tools use this."""
+        """POST a Redfish action. Only the opt-in firmware update and power-cycle tools use this."""
         if self._http is None:
             raise RedfishError("Redfish session is not open")
         try:

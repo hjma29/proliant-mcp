@@ -47,7 +47,7 @@ none of them knows, it reads that iLO's login-free identity pages (iLO model, se
 
 ## iLO firmware update
 
-The only tools that change a server. Nothing is flashed unless the user picks and confirms it on a local page.
+The only tools that change a server (with the power cycle below). Nothing is flashed unless the user picks and confirms it on a local page.
 
 | Tool | What it does |
 |---|---|
@@ -66,6 +66,19 @@ Each step takes about 10 minutes:
 | verifying | seconds | the iLO is back on the new version |
 
 The times start from measurements on iLO 7; after each real update proliant-mcp saves the measured phase times (`~/.config/proliant-mcp/firmware-history.json`) and later estimates use their median. The update runs inside the proliant-mcp process and continues without the chat, so an assistant can hand the polling to a background sub-agent. Progress is also saved to `~/.config/proliant-mcp/firmware-update.json`, which another proliant-mcp process reads when it has no update of its own. If the proliant-mcp process stops, a flash that already started still finishes on the iLO; check with `get_ilo_info`.
+
+## Power cycle with a console recording
+
+Also opt-in: nothing is powered off unless the user confirms it on a local page. Needs the `console` extra (see below).
+
+| Tool | What it does |
+|---|---|
+| `ilo_power_cycle_record_start` | For one server (`server`). Opens a local page that shows the server (model, serial, power and POST state) and exactly what will happen; the user clicks the red button to confirm. Then it signs in to the iLO web UI in a headless browser on this computer, opens the iLO HTML5 remote console and records it while it forces the server off (Redfish `ForceOff`), waits 10 s and powers it on. It watches POST until it stays finished for 60 s (gives up after 25 minutes) and saves an **mp4** of the whole boot: no signal, BIOS POST, the HPE splash and whatever the server ends in (an OS, the boot menu, "no bootable devices"), plus a screenshot of the last frame. Works on iLO 5, 6, 7 and 8 |
+| `ilo_power_cycle_record_status` | Progress: phase (`opening console`, `powering off`, `off`, `powering on`, `booting`, `encoding`, `done`), the server's power and POST state, elapsed time and, at the end, the mp4 path and the seconds spent in each phase. Waits up to 40 s for a change |
+
+A Gen13 server with 64 GB took about 6 minutes from power-on to a settled POST. The run is a background task of the proliant-mcp process and continues without the chat; progress is also saved to `~/.config/proliant-mcp/power-cycle-recording.json`, which another proliant-mcp process reads, so an assistant can hand the polling to a sub-agent. Videos go to `~/.config/proliant-mcp/recordings/`. If the recording fails after the server was forced off, the tool powers it back on. The tool does not upload the video anywhere.
+
+The browser part is optional, so the default install stays small. Run the server with the extra, for example `uvx --python 3.13 "proliant-mcp[console]@latest"` (or `pip install "proliant-mcp[console]"`). The first recording downloads Playwright's ffmpeg (about 10 MB) and uses Microsoft Edge or Google Chrome if the computer has one, otherwise a Chromium download. Without the extra the start tool says how to install it and changes nothing. The browser signs in to the iLO web UI with the stored iLO login and records its console; the password is not shown to the model or written anywhere.
 
 ## HPE Compute Ops Management (fleet)
 

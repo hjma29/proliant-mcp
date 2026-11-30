@@ -4,7 +4,7 @@
 
 Ask things like *"which servers in Compute Ops Management are critical and why"*, *"show a table of each server's storage controller and GPU"* or *"any active OneView alerts on the Synergy frame"*.
 
-Everything is read-only except one opt-in action: *"update my iLO firmware"*. You pick the servers, the version and sequential or parallel on a page, see how long each phase takes, confirm there, and watch the flash progress (see [Tools](https://github.com/hjma29/proliant-mcp/blob/main/docs/tools.md#ilo-firmware-update)).
+Everything is read-only except two opt-in actions, each confirmed by you on a local page: *"update my iLO firmware"* (you pick the servers, the version and sequential or parallel, see how long each phase takes and watch the flash progress; see [Tools](https://github.com/hjma29/proliant-mcp/blob/main/docs/tools.md#ilo-firmware-update)), and *"power cycle this server and record its console"* (it forces the server off and on while recording the iLO remote console to an mp4 until the boot settles; needs the optional `console` extra, see [Tools](https://github.com/hjma29/proliant-mcp/blob/main/docs/tools.md#power-cycle-with-a-console-recording)).
 
 ## Install
 
