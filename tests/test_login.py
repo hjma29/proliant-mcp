@@ -498,6 +498,8 @@ async def test_delete_api_clients_only_what_the_user_ticks_and_confirms(home, gr
         assert step["status"] == "select_api_clients" and "Do not choose for them" in step["next_step"]
         page = (await browser.get(step["url"])).text
         assert page.count("checked") == 2  # the two WIN11 clients; this computer's client is never pre-ticked
+        assert len(step["preselected"]) == 2 and all("WIN11" in n for n in step["preselected"])  # the AI can tell the user without reading the page
+        assert "already ticked" in step["next_step"]
         assert "Used by this computer" in page and "Not created by proliant-mcp" in page
 
         nothing = await browser.post(step["url"], data={"step": "select", "action": "review"}, follow_redirects=True)

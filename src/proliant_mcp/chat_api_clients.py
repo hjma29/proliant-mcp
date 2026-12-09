@@ -152,11 +152,15 @@ async def _run(session: Relay, delete: bool, email: str | None, workspace: str |
         checked = _preselected(clients, preselect)
         error = ""
         while True:
+            ticked = [clients[i]["name"] for i in sorted(checked)]
             session.publish(
                 "select_api_clients",
                 f"{page.link()}The user ticks the API clients to delete on that page, reviews and confirms there. Do not choose "
-                f"for them and do not ask them to confirm in the chat. {_POLL}",
-                url=page.url, workspace=ws.workspace_name, clients=[_public(c) for c in clients],
+                f"for them and do not ask them to confirm in the chat. "
+                + (f"{len(ticked)} are already ticked on the page (`preselected`); tell the user, they only review and confirm. "
+                   if ticked else "")
+                + _POLL,
+                url=page.url, workspace=ws.workspace_name, clients=[_public(c) for c in clients], preselected=ticked,
             )
             values = await _answer(page, "select", _select_page(ws.workspace_name, clients, checked, error),
                                    ("action",) + tuple(f"selected_{i}" for i in range(len(clients))))

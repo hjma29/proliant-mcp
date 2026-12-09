@@ -6,6 +6,13 @@ directly (see the README).
 
 ---
 
+## v0.34.1 — 2026-12-09
+
+### Enhancements
+- `greenlake_delete_api_clients_start`: the `select_api_clients` step now returns `preselected`, the names already ticked on the page from `preselect`, and tells the assistant to say so. Before, the assistant had to read the page to know what was ticked; in a recorded demo it misread the page and wrongly told the user nothing was ticked.
+
+---
+
 ## v0.34.0 — 2026-11-30
 
 ### New Features
