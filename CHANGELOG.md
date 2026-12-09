@@ -6,6 +6,13 @@ directly (see the README).
 
 ---
 
+## v0.34.2 — 2026-12-09
+
+### Enhancements
+- "Show my local ProLiant servers" now gets an overview table instead of a bare list of addresses. `list_servers` tells the assistant to call `get_fleet_summary` (model, serial, health, power, iLO and BIOS firmware, OS, one call for all) and show it as a table; `get_fleet_summary`'s description now starts with what it is for. In a recorded demo the assistant answered that question with just the three IP addresses.
+
+---
+
 ## v0.34.1 — 2026-12-09
 
 ### Enhancements

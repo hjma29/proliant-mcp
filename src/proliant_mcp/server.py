@@ -320,12 +320,18 @@ async def list_servers(
                      "and firmware use com_get_overview and com_list_servers_table (filters, group_by, columns)")
     if appliances:
         scope.append("OneView: the oneview_* tools")
+    notes = []
+    if ilos:
+        notes.append("`servers` has only names and addresses: to show the user their iLO servers, call get_fleet_summary "
+                     "(model, serial, health, power, iLO and BIOS firmware, OS, one call for all) and present it as a table")
+    if scope:
+        notes.append(f"`servers` lists only the {len(ilos)} iLOs added directly (the iLO tools such as get_fleet_summary cover only those); "
+                     + "; ".join(scope))
     return {
         "proliant_mcp_version": __version__,
         "release_check": await _cached_release_status(),
         "config_file": str(config_path()) if config_path() else None,
-        **({"note": f"`servers` lists only the {len(ilos)} iLOs added directly (the iLO tools such as get_fleet_summary cover only those); "
-            + "; ".join(scope) + "."} if scope else {}),
+        **({"note": ". ".join(notes) + "."} if notes else {}),
         "servers": [{"name": s.name, "ilo_host": s.host} for s in ilos.values()],
         "oneview_appliances": [{"name": a.name, "host": a.host} for a in appliances.values()],
         "com_accounts": [
@@ -376,8 +382,8 @@ async def get_server_summary(server: ServerName, refresh: Refresh = False) -> di
 
 @mcp.tool(annotations=READ_ONLY)
 async def get_fleet_summary(refresh: Refresh = False) -> dict[str, Any]:
-    """get_server_summary (including the OS and boot state) for every directly configured iLO server (list_servers); for the COM
-    fleet use com_get_overview or com_list_servers_table. Unreachable servers are returned with an `error` field instead of failing the whole call."""
+    """Overview of every directly configured iLO server, for "show my (local) servers": model, serial, health, power,
+    iLO and BIOS firmware, OS and boot state. For the COM fleet use com_list_servers_table. Unreachable servers get an `error`."""
 
     async def one(s: Server) -> dict[str, Any]:
         try:
