@@ -6,6 +6,13 @@ directly (see the README).
 
 ---
 
+## v0.35.2 — 2026-12-10
+
+### Enhancements
+- The "update available" line is now the same for every AI app: quit and reopen the app (or use its MCP restart or reload, if it has one). v0.35.1 named VS Code and Copilot CLI commands.
+
+---
+
 ## v0.35.1 — 2026-12-10
 
 ### Enhancements

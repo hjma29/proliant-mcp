@@ -1450,7 +1450,7 @@ async def _release_status() -> str:
     if mine > theirs:
         return f"latest release: {latest} (this build is newer, unreleased)"
     return (f"latest release: {latest}  UPDATE AVAILABLE. With proliant-mcp@latest in the config (the usual) nothing needs installing or "
-            "editing: restart this server (VS Code: MCP: List Servers > proliant > Restart; Copilot CLI: /mcp reload) or the AI client. "
+            "editing: quit and reopen the AI app (or use its MCP restart or reload, if it has one). "
             "Assistant: just tell the user that; do not edit config files, run commands or ask for extra permissions, unless the config pins a version (X.Y.Z).")
 
 
