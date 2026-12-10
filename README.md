@@ -71,7 +71,7 @@ Passwords are typed on a page on your own computer, never in the chat.
 
 ## Update
 
-`proliant-mcp@latest` picks up new releases whenever your AI client restarts the server. To stay on one version, use `proliant-mcp@X.Y.Z`. To check what you run: `uvx --python 3.13 proliant-mcp@latest --check --connect`.
+`proliant-mcp@latest` picks up new releases whenever your AI client restarts the server (VS Code: **MCP: List Servers > proliant > Restart**; Copilot CLI: `/mcp reload`). Nothing needs installing or editing, and an assistant that sees "update available" should only tell you to restart. To stay on one version, use `proliant-mcp@X.Y.Z`. To check what you run: `uvx --python 3.13 proliant-mcp@latest --check --connect`.
 
 ## More
 

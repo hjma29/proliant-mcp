@@ -6,6 +6,13 @@ directly (see the README).
 
 ---
 
+## v0.35.1 — 2026-12-10
+
+### Enhancements
+- The "update available" line (in `list_servers` as `release_check`, and in `--check`) now says what to do: with `proliant-mcp@latest` nothing needs installing or editing, just restart the server (VS Code: *MCP: List Servers > proliant > Restart*, Copilot CLI: `/mcp reload`). Before, it only said "see the README", and in a recorded session the assistant went hunting through config files and asked the user to turn on Computer Use to "upgrade".
+
+---
+
 ## v0.35.0 — 2026-12-10
 
 ### New Features
