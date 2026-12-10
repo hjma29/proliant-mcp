@@ -18,7 +18,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from proliant_mcp.config import _home_config, _read_text, _truthy
+from proliant_mcp.config import _home_config, _read_text, _sections, _truthy
 
 MAX_FILE_BYTES = 1_000_000
 MAX_ENTRIES = 500
@@ -44,6 +44,14 @@ class Entry:
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 
+def valid_name(name: str) -> str:
+    if len(name) > 64 or _CONTROL.search(name) or "[" in name or "]" in name:
+        raise InventoryError(f"'{name[:60]}' is not a valid name (max 64 characters, no brackets)")
+    if name.lower() == "defaults":
+        raise InventoryError("'defaults' is reserved; choose another name")
+    return name
+
+
 def make_entry(name: str, kind: str, host: str, username: str = "", password: str = "", verify_ssl: bool = False) -> Entry:
     """Validate and normalize one entry; raises InventoryError with a user-facing reason."""
     host = re.sub(r"^https?://", "", (host or "").strip(), flags=re.IGNORECASE).split("/")[0].strip()
@@ -51,11 +59,7 @@ def make_entry(name: str, kind: str, host: str, username: str = "", password: st
         raise InventoryError("no host (the iLO or OneView IP address or name)")
     if len(host) > 253 or re.search(r"[\s\"'<>;,]", host):
         raise InventoryError(f"'{host[:60]}' is not a valid host")
-    name = (name or "").strip() or host
-    if len(name) > 64 or _CONTROL.search(name) or "[" in name or "]" in name:
-        raise InventoryError(f"'{name[:60]}' is not a valid name (max 64 characters, no brackets)")
-    if name.lower() == "defaults":
-        raise InventoryError("'defaults' is reserved; choose another name")
+    name = valid_name((name or "").strip() or host)
     if kind not in KINDS:
         raise InventoryError(f"type must be ilo or oneview, not '{kind}'")
     username = (username or "").strip() or "Administrator"
@@ -189,6 +193,67 @@ def save_entries(entries: list[Entry], replace_existing: bool = True) -> SaveRes
     if changed:
         write_text(path, new_text)
     return SaveResult(path, added, replaced, skipped, copied_from)
+
+
+@dataclass(frozen=True)
+class Row:
+    name: str
+    kind: str
+    host: str
+    renamable: bool = True
+
+
+def source_file() -> Path | None:
+    """The inventory file the tools read: ours, else a proliant-cli one, else none."""
+    path, copy_from = inventory_target()
+    return path if path.is_file() else copy_from
+
+
+def list_rows() -> list[Row]:
+    """The iLO and OneView sections of the inventory file the tools read (no passwords)."""
+    source = source_file()
+    if source is None:
+        return []
+    try:
+        sections = _sections(source)
+    except (OSError, UnicodeDecodeError, configparser.Error) as exc:
+        raise InventoryError(f"Cannot read {source}: {exc.__class__.__name__}") from exc
+    # a section called "oneview" without a type line is a OneView only because of its name
+    return [Row(name, kind, sec["host"], "type" in sec or name.lower() != "oneview")
+            for name, kind, sec in sections if kind in KINDS and sec.get("host")]
+
+
+def rename_sections(text: str, renames: dict[str, str]) -> str:
+    """Change only the ``[name]`` line of each section in *renames* (old name -> new name, matched
+    without regard to case); everything else stays byte for byte."""
+    wanted = {old.lower(): new for old, new in renames.items()}
+    lines = text.splitlines(keepends=True)
+    found: set[str] = set()
+    for i, line in enumerate(lines):
+        match = _HEADER.match(line)
+        key = match.group(1).strip().lower() if match else ""
+        if key in wanted:
+            lines[i] = f"[{wanted[key]}]{line[match.end():]}"  # type: ignore[union-attr]
+            found.add(key)
+    if missing := sorted(set(wanted) - found):
+        raise InventoryError(f"{', '.join(missing)} is no longer in the inventory file")
+    return "".join(lines)
+
+
+def rename_entries(renames: dict[str, str]) -> SaveResult:
+    """Rename inventory entries; like ``save_entries`` a proliant-cli file is copied, never edited."""
+    path, copy_from = inventory_target()
+    source = path if path.is_file() else copy_from
+    if source is None:
+        raise InventoryError("There is no inventory file yet; add a server first")
+    try:
+        text = _read_text(source)
+    except (OSError, UnicodeDecodeError) as exc:
+        raise InventoryError(f"Cannot read {source}: {exc.__class__.__name__}") from exc
+    new_text = rename_sections(text, renames)
+    copied_from = copy_from if not path.is_file() else None
+    write_text(path, new_text)
+    return SaveResult(path, [], [], [], copied_from)
 
 
 # ── importing a file ──────────────────────────────────────────────────────────

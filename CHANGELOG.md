@@ -6,6 +6,13 @@ directly (see the README).
 
 ---
 
+## v0.35.0 — 2026-12-10
+
+### New Features
+- `edit_inventory_start` and `edit_inventory_status`: open your inventory to edit it. By default a local page shows a table of name, address and model (read from each iLO, from the cache when it is fresh) where you rename servers; saving changes only the `[name]` lines of the inventory file, so addresses, logins, comments and other sections stay as they are, and names must be valid and unique. With `mode: editor` the file opens in your default text editor instead (Notepad on Windows when `.ini` has no program). Either way the assistant also shows you the name, address and model table in the chat so you can see it while you edit. Passwords are never shown on the page or returned to the AI.
+
+---
+
 ## v0.34.2 — 2026-12-09
 
 ### Enhancements

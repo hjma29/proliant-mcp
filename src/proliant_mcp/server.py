@@ -20,7 +20,7 @@ from fastmcp.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from proliant_mcp import __version__, chat_api_clients, chat_bulk, chat_console, chat_firmware, chat_inventory, chat_login, com, compat, fleet_table, ilo, ilo_firmware, inventory_cache, inventory_cli, login, lookup, oneview, snapshots, store, usage_stats
+from proliant_mcp import __version__, chat_api_clients, chat_bulk, chat_console, chat_edit, chat_firmware, chat_inventory, chat_login, com, compat, fleet_table, ilo, ilo_firmware, inventory_cache, inventory_cli, login, lookup, oneview, snapshots, store, usage_stats
 from proliant_mcp.com import ComClient, ComError
 from proliant_mcp.config import ComAccount, OneViewAppliance, Server, config_path, load_com, load_oneview, load_servers
 from proliant_mcp.oneview import OneViewClient, OneViewError
@@ -66,6 +66,7 @@ iLOs, a list, a range or a file call add_servers_start, show its page link and c
 until saved or failed; the user chooses targets and enters credentials on the page. import_inventory
 imports a .ini or .csv via pop-ups. If add_server's pop-ups do not appear, call add_server_start (address
 only if the user gave it), relay the page link and call add_server_status until saved.
+To rename servers or edit the inventory, call edit_inventory_start.
 Never ask the user to type a password into the chat; these tools collect it on a secure page."""
 
 GUIDE = """proliant-mcp answers questions about HPE ProLiant servers from three sources: iLO (a few servers reached directly), HPE Compute Ops Management (COM, the GreenLake cloud service, usually the whole fleet) and HPE OneView (Synergy frames). Start with list_servers: it shows which iLOs, OneView appliances and COM accounts are configured. Then pick by question:
@@ -1239,6 +1240,25 @@ async def add_servers_status() -> dict[str, Any]:
     """Wait for the bulk add started by add_servers_start. Returns progress, saved results,
     or a failure. Keep calling while it is waiting; the browser page guides the user."""
     return await chat_bulk.status()
+
+
+@mcp.tool(
+    annotations=ToolAnnotations(
+        title="Edit the inventory", readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True
+    )
+)
+async def edit_inventory_start(
+    mode: Annotated[Literal["web", "editor"], Field(description="web: a local page with a table of name, address and model. editor: the file opens in the user's text editor; only if they ask for it.")] = "web",
+) -> dict[str, Any]:
+    """Rename servers or open the inventory to edit it. Returns a page link to show (mode web), then call
+    edit_inventory_status until saved. Passwords are never shown or returned."""
+    return await chat_edit.start(mode)
+
+
+@mcp.tool(annotations=SIGN_IN)
+async def edit_inventory_status() -> dict[str, Any]:
+    """Wait for the page from edit_inventory_start: saved, no_changes, cancelled or failed. If waiting is true, call again."""
+    return await chat_edit.status()
 
 
 @mcp.tool(annotations=SIGN_IN)

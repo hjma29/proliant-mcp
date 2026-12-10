@@ -289,24 +289,44 @@ def _send_html(handler: BaseHTTPRequestHandler, status: int, body: str, nonce: s
     handler.wfile.write(data)
 
 
-def open_in_browser(url: str) -> bool:
-    """Best effort: open *url* in the user's default browser. Never starts a console browser,
-    which would write to this server's stdio. Set PROLIANT_MCP_NO_BROWSER=1 to turn it off."""
-    if os.environ.get("PROLIANT_MCP_NO_BROWSER"):
-        return False
+def _open_default(target: str) -> bool:
     quiet = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
     try:
         if sys.platform == "win32":
-            os.startfile(url)  # type: ignore[attr-defined]
+            os.startfile(target)  # type: ignore[attr-defined]
         elif sys.platform == "darwin":
-            subprocess.Popen(["open", url], **quiet)
+            subprocess.Popen(["open", target], **quiet)
         elif os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"):
-            subprocess.Popen(["xdg-open", url], **quiet)
+            subprocess.Popen(["xdg-open", target], **quiet)
         else:
             return False
     except OSError:
         return False
     return True
+
+
+def open_in_browser(url: str) -> bool:
+    """Best effort: open *url* in the user's default browser. Never starts a console browser,
+    which would write to this server's stdio. Set PROLIANT_MCP_NO_BROWSER=1 to turn it off."""
+    if os.environ.get("PROLIANT_MCP_NO_BROWSER"):
+        return False
+    return _open_default(url)
+
+
+def open_in_editor(path: str) -> bool:
+    """Best effort: open the text file *path* in the user's default editor for it (Notepad on
+    Windows when .ini has none). Also turned off by PROLIANT_MCP_NO_BROWSER=1."""
+    if os.environ.get("PROLIANT_MCP_NO_BROWSER"):
+        return False
+    if _open_default(path):
+        return True
+    if sys.platform == "win32":
+        try:
+            subprocess.Popen(["notepad.exe", path], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            return False
+        return True
+    return False
 
 
 class FlowPage:

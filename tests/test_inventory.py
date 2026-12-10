@@ -15,7 +15,7 @@ from openpyxl import Workbook
 
 from fake_ilo import fake_ilo
 from fake_mgmt import fake_mgmt
-from proliant_mcp import bulk_inventory, chat_bulk, inventory, inventory_cli
+from proliant_mcp import bulk_inventory, chat_bulk, chat_edit, inventory, inventory_cli
 from proliant_mcp import server as srv
 from proliant_mcp.config import load_oneview, load_servers
 
@@ -463,6 +463,49 @@ async def test_bulk_conflicts_and_retry(home):
     assert result["status"] == "saved" and result["added"] == ["new"]
     assert "other: address already belongs to existing" in result["skipped"]
     assert set(load_servers()) == {"existing", "new"}
+
+
+def test_rename_sections_changes_only_the_header_lines():
+    text = "# lab\n[defaults]\npassword = x\n\n[Old]  ; mine\nhost = 1.1.1.1\n\n# next\n[b]\nhost = 2.2.2.2\n"
+    new = inventory.rename_sections(text, {"old": "New", "b": "old"})
+    assert new == "# lab\n[defaults]\npassword = x\n\n[New]  ; mine\nhost = 1.1.1.1\n\n# next\n[old]\nhost = 2.2.2.2\n"
+    with pytest.raises(inventory.InventoryError, match="gone"):
+        inventory.rename_sections(text, {"gone": "x"})
+
+
+async def test_edit_inventory_page_shows_models_and_renames(home):
+    inventory.save_entries([inventory.make_entry("server-1", "ilo", "192.0.2.10", "", "good"),
+                            inventory.make_entry("offline", "ilo", UNREACHABLE, "", "good"),
+                            inventory.make_entry("ov", "oneview", "192.0.2.20", "", "good")])
+    before = our_inventory(home).read_text()
+    async with Client(srv.mcp) as client, httpx.AsyncClient() as browser:
+        first = (await client.call_tool("edit_inventory_start", {})).structured_content
+        assert first["status"] == "edit_inventory"
+        url = first["url"]
+        page = await _bulk_page_wait(browser, url, "Save names")
+        assert "HPE ProLiant Compute DL345 Gen12" in page and "192.0.2.10" in page and "not reachable" in page and "good" not in page
+        await browser.post(url, data={"step": "names", "action": "save", "name_0": "ov", "name_1": "offline", "name_2": "ov"})
+        page = await _bulk_page_wait(browser, url, "Each server needs its own name")
+        assert our_inventory(home).read_text() == before
+        await browser.post(url, data={"step": "names", "action": "save", "name_0": "dl345-lab", "name_1": "offline", "name_2": "ov"})
+        result = (await client.call_tool("edit_inventory_status", {})).structured_content
+    assert result["status"] == "saved" and result["renamed"] == [{"from": "server-1", "to": "dl345-lab"}]
+    assert result["servers"][0] == {"name": "dl345-lab", "address": "192.0.2.10", "type": "ilo", "model": "HPE ProLiant Compute DL345 Gen12"}
+    assert our_inventory(home).read_text() == before.replace("[server-1]", "[dl345-lab]")
+    assert set(load_servers()) == {"dl345-lab", "offline"} and "good" not in json.dumps(result)
+
+
+async def test_edit_inventory_in_the_default_editor(home, monkeypatch):
+    opened = []
+    monkeypatch.setattr(chat_edit, "open_in_editor", lambda path: opened.append(path) or True)
+    async with Client(srv.mcp) as client:
+        with pytest.raises(Exception, match="no iLO or OneView entries"):
+            await client.call_tool("edit_inventory_start", {"mode": "editor"})
+        inventory.save_entries([inventory.make_entry("server-1", "ilo", "192.0.2.10", "", "good")])
+        result = (await client.call_tool("edit_inventory_start", {"mode": "editor"})).structured_content
+    assert result["status"] == "opened" and opened == [str(our_inventory(home))]
+    assert result["servers"] == [{"name": "server-1", "address": "192.0.2.10", "type": "ilo", "model": "HPE ProLiant Compute DL345 Gen12"}]
+    assert "good" not in json.dumps(result)
 
 
 @pytest.mark.parametrize("source", ["range", "text", "csv", "excel"])
