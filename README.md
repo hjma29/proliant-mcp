@@ -8,6 +8,10 @@ Everything is read-only except two opt-in actions, each confirmed by you on a lo
 
 ## Install
 
+Watch the 7-minute walkthrough: install from this README with VS Code and GitHub Copilot, check it is running, then add iLO, OneView and Compute Ops Management and ask a question about each.
+
+[![Watch the proliant-mcp demo on YouTube: install, then add iLO, OneView and Compute Ops Management](https://raw.githubusercontent.com/hjma29/proliant-mcp/main/docs/images/demo-video.jpg)](https://youtu.be/pKp2j-1-p7g)
+
 ### Option 1: ask your AI agent
 
 Paste this into your AI agent (Claude, GitHub Copilot, Codex, ...):
