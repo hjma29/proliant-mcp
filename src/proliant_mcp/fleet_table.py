@@ -126,6 +126,24 @@ def pick_columns(columns: list[str] | None) -> list[str]:
     return [c for c in (columns or DEFAULT_COLUMNS) if c in COLUMNS] or DEFAULT_COLUMNS
 
 
+# Names an assistant guesses from other tools' output (serial_number, power_state...) or from the heading.
+COLUMN_ALIASES = {
+    "serial_number": "serial", "serialnumber": "serial", "sn": "serial",
+    "power_state": "power", "ilo": "ilo_ip", "ip": "ilo_ip", "ilo_address": "ilo_ip", "ilo_ip_address": "ilo_ip",
+    "hostname": "ilo_host", "ilo_hostname": "ilo_host", "ilo_firmware": "ilo_version", "ilo_firmware_version": "ilo_version",
+    "gen": "generation", "gpus": "gpu", "nic": "nics", "dimms": "memory", "drives": "storage", "cpus": "cpu",
+    "storage_controller": "storage_controllers", "firmware_bundle_id": "firmware_bundle", "health_state": "health",
+}
+
+
+def column_alias(value: Any) -> Any:
+    """Map a guessed column name to the real one (case, spaces and hyphens ignored); anything else is left for validation."""
+    if not isinstance(value, str):
+        return value
+    key = "_".join(value.strip().lower().replace("-", " ").split())
+    return key if key in COLUMNS else COLUMN_ALIASES.get(key, value)
+
+
 def _cell(value: Any) -> str:
     text = "-" if value is None or value == "" else str(value)
     return " ".join(text.replace("|", "\\|").split())

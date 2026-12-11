@@ -18,7 +18,7 @@ import mcp_types
 from fastmcp import Context, FastMCP
 from fastmcp.exceptions import ToolError
 from mcp.types import ToolAnnotations
-from pydantic import Field
+from pydantic import BeforeValidator, Field
 
 from proliant_mcp import __version__, chat_api_clients, chat_bulk, chat_console, chat_edit, chat_firmware, chat_inventory, chat_login, com, compat, fleet_table, ilo, ilo_firmware, inventory_cache, inventory_cli, login, lookup, oneview, snapshots, store, usage_stats
 from proliant_mcp.com import ComClient, ComError
@@ -811,10 +811,13 @@ async def com_list_servers_table(
     storage_over_tb: Annotated[float | None, Field(gt=0, description="Only servers with more than this many TB of raw drive capacity.")] = None,
     columns: Annotated[
         list[
-            Literal[
-                "name", "model", "health", "power", "connected", "ilo_ip", "ilo_host", "ilo_version", "firmware_bundle", "os",
-                "serial", "cpu", "cpu_model", "gpu", "storage", "storage_controllers", "nics", "nic_firmware", "memory",
-                "generation", "subscription", "oneview",
+            Annotated[
+                Literal[
+                    "name", "model", "health", "power", "connected", "ilo_ip", "ilo_host", "ilo_version", "firmware_bundle", "os",
+                    "serial", "cpu", "cpu_model", "gpu", "storage", "storage_controllers", "nics", "nic_firmware", "memory",
+                    "generation", "subscription", "oneview",
+                ],
+                BeforeValidator(fleet_table.column_alias),
             ]
         ]
         | None,

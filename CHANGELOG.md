@@ -6,6 +6,13 @@ directly (see the README).
 
 ---
 
+## v0.35.3 — 2026-12-10
+
+### Enhancements
+- `com_list_servers_table` now accepts the column names an assistant tends to guess: `serial_number`, `power_state`, `ilo`, `ip`, `ilo_firmware`, `gen`, `gpus`, `nic` and similar, in any case. Before, any name outside the exact list failed with a validation error and the assistant had to retry (seen with `serial_number`, which other tools return in their output; the column is `serial`).
+
+---
+
 ## v0.35.2 — 2026-12-10
 
 ### Enhancements

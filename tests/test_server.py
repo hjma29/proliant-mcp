@@ -974,8 +974,10 @@ async def test_com_list_servers_table_has_exact_counts_and_a_short_default_table
         out = (await c.call_tool("com_list_servers_table", {})).structured_content
         wide = (await c.call_tool("com_list_servers_table", {"columns": ["name", "serial", "ilo_host", "os"]})).structured_content
         status = (await c.call_tool("com_list_servers_table", {"columns": ["name", "power", "connected"]})).structured_content
+        guessed = (await c.call_tool("com_list_servers_table", {"columns": ["Name", "serial_number", "ILO IP", "power_state"]})).structured_content
         one = (await c.call_tool("com_list_servers_table", {"name_contains": "gpu1"})).structured_content
         none = (await c.call_tool("com_list_servers_table", {"name_contains": "no-such-server"})).structured_content
+    assert guessed["columns"] == ["Name", "Serial", "iLO IP", "Power"]  # guessed names reach the real columns
     lines = out["table"].splitlines()
     assert out["total"] == len(rows) and len(lines) == len(rows) + 2  # header, separator, one line per server
     assert out["columns"] == ["Name", "Model", "Health"]
