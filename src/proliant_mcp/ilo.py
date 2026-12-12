@@ -9,6 +9,7 @@ from typing import Any
 
 from proliant_mcp.redfish import RedfishClient, RedfishError
 
+_BOOT_DEVICE = re.compile(r"NS\s*-?204", re.I)
 
 def _hpe(resource: dict[str, Any]) -> dict[str, Any]:
     oem = resource.get("Oem") or {}
@@ -337,7 +338,7 @@ async def storage(c: RedfishClient) -> list[dict[str, Any]]:
                 pass
         if not drives and not controllers and not volumes:
             continue
-        result.append({
+        entry = {
             "id": s.get("Id"),
             "name": s.get("Name"),
             "direct_attached": direct_attached,
@@ -351,7 +352,11 @@ async def storage(c: RedfishClient) -> list[dict[str, Any]]:
             ],
             "drives": drives,
             "volumes": volumes,
-        })
+        }
+        # HPE calls the NS204 (two M.2 NVMe drives in a RAID 1 volume) a "boot device"; other RAID volumes are not marked.
+        if any(_BOOT_DEVICE.search(f"{ctl.get('Model')} {ctl.get('Name')}") for ctl in controllers):
+            entry["boot_device"] = True
+        result.append(entry)
     return result
 
 

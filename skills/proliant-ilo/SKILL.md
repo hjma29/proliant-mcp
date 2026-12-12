@@ -28,7 +28,8 @@ questions through Compute Ops Management or OneView, use the
 | Every firmware component version | `get_firmware_inventory` |
 | CPUs and GPUs | `get_processors` |
 | DIMMs, populated/empty slots | `get_memory` |
-| Controllers, drives, RAID volumes | `get_storage` |
+| Controllers, drives, RAID volumes; the boot device (an NS204 is marked `boot_device`) | `get_storage` |
+| Boot order (UEFI boot options in the order tried: USB, network, OS loaders; not the boot device) | `get_server_summary` (`boot_order`) |
 | Host NICs, MACs, link, switch/port via LLDP | `get_network_adapters` |
 | Hardware events / iLO events / security log | `get_event_log` (`log="iml"`, `"iel"` or `"sl"`, `severity` or `min_severity`, `since`/`until` like `7d` or `2026-11-12`, `contains`, `summary=true` to group repeats) |
 | Significant events on several servers | `get_fleet_event_summary` (Warning+ grouped per server, one call) |

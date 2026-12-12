@@ -795,6 +795,23 @@ async def test_server_summary_says_whether_an_os_runs(mcp_client, monkeypatch):
         "running VMware ESXi (reported by the HPE agent)", "VMware ESXi", "8.0.3", "Ready")
 
 
+async def test_storage_marks_only_the_ns204_as_the_boot_device():
+    from proliant_mcp import ilo
+
+    class Client:
+        async def system(self):
+            return {"Storage": {"@odata.id": "/storage"}}
+
+        async def members(self, link):
+            return [
+                {"Id": "DE00C000", "Name": "NS", "StorageControllers": [{"Model": "HPE NS204i-u Gen11 Boot Controller"}]},
+                {"Id": "DE041000", "Name": "MR", "StorageControllers": [{"Model": "HPE MR416i-o Gen11"}]},
+            ]
+
+    marked = {s["name"]: s.get("boot_device") for s in await ilo.storage(Client())}
+    assert marked == {"NS": True, "MR": None}
+
+
 @pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "utf-16"])
 def test_inventory_file_saved_by_windows_editors(tmp_path, encoding):
     from proliant_mcp.config import load_servers
@@ -1080,7 +1097,7 @@ async def test_tool_definitions_stay_small(mcp_client):
     async with mcp_client as c:
         tools = await c.list_tools()
     sizes = {t.name: len(json.dumps({"name": t.name, "description": t.description or "", "parameters": t.input_schema})) for t in tools}
-    assert sum(sizes.values()) <= 55_500, f"all tool definitions: {sum(sizes.values())} chars"  # +3,300 for com_list_activities, greenlake_audit_log and greenlake_list_devices, +850 for com_server_usage, +300 for its server option, +1000 for the 3 iLO firmware tools, +300 for list_servers generation/model, +1900 for refresh (no description) on the 37 cached read tools, +200 for poll_minutes, +1300 for com_list_memory, +1200 for the hardware filters of com_list_servers_table, +950 for nic_mode, linked_only and group_by, +100 for the iLO tools saying they are not the COM fleet, +600 for the 2 power-cycle recording tools, +800 for the 2 inventory edit tools
+    assert sum(sizes.values()) <= 55_600, f"all tool definitions: {sum(sizes.values())} chars"  # +3,300 for com_list_activities, greenlake_audit_log and greenlake_list_devices, +850 for com_server_usage, +300 for its server option, +1000 for the 3 iLO firmware tools, +300 for list_servers generation/model, +1900 for refresh (no description) on the 37 cached read tools, +200 for poll_minutes, +1300 for com_list_memory, +1200 for the hardware filters of com_list_servers_table, +950 for nic_mode, linked_only and group_by, +100 for the iLO tools saying they are not the COM fleet, +600 for the 2 power-cycle recording tools, +800 for the 2 inventory edit tools, +100 for boot_device and boot_order wording
     assert len(srv.INSTRUCTIONS) <= 3_800
     too_long = {t.name: len(t.description or "") for t in tools if len(t.description or "") > 600}
     assert not too_long, f"descriptions over 600 chars: {too_long}"

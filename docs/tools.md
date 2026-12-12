@@ -28,7 +28,7 @@ none of them knows, it reads that iLO's login-free identity pages (iLO model, se
 
 | Tool | What it returns |
 |---|---|
-| `get_server_summary` | Model, product ID, serial, power and POST state, health, UID, BIOS and iLO version, CPU/memory totals, and the OS: whether one is running and which (from the HPE agent), boot progress (stuck in POST or BIOS setup), OS loader entries (`Ubuntu`, `VMware ESXi`) and the UEFI boot order |
+| `get_server_summary` | Model, product ID, serial, power and POST state, health, UID, BIOS and iLO version, CPU/memory totals, and the OS: whether one is running and which (from the HPE agent), boot progress (stuck in POST or BIOS setup), OS loader entries (`Ubuntu`, `VMware ESXi`) and `boot_order`, the UEFI boot options in the order the firmware tries them (USB, network, OS loaders, drives); this is not the boot device, which is in `get_storage` |
 | `get_fleet_summary` | `get_server_summary` (with OS and boot state) for all configured iLOs in parallel; failures are per server |
 | `get_ilo_info` | iLO model and firmware version/date, license, COM connection status, iLO IP/MAC/DHCP/DNS |
 | `get_health` | Overall and per-subsystem health, fan and power-supply redundancy |
@@ -36,7 +36,7 @@ none of them knows, it reads that iLO's login-free identity pages (iLO model, se
 | `get_processors` | CPUs and GPUs |
 | `get_memory` | Total, populated/empty slots, each DIMM |
 | `get_inventory_snapshot` | Processors, memory and firmware for one or more iLOs, served from the local cache (on by default); each category says `cache` or `live` and when it was collected; `refresh=true` forces a live read. Not for health or power |
-| `get_storage` | Controllers, drives, RAID volumes |
+| `get_storage` | Controllers, drives, RAID volumes; an HPE NS204 (two M.2 NVMe drives in RAID 1, HPE's "boot device") is marked `boot_device` |
 | `get_network_adapters` | NICs, ports, MACs, link, LLDP neighbor (switch and port) |
 | `get_event_log` | Newest IML (hardware), IEL (iLO) or Security Log entries, filter by severity (exact or `min_severity`), time window (`since`/`until`: `7d`, `24h`, a date) and message text; entries with a wrong iLO clock are flagged and listed last; `summary` groups identical messages with counts and first/last time |
 | `get_fleet_event_summary` | Significant events for many iLOs in one call: per server, Warning and Critical (by default) IML, IEL or Security Log entries grouped by message, most severe first |

@@ -6,6 +6,13 @@ directly (see the README).
 
 ---
 
+## v0.35.4 — 2026-12-11
+
+### Enhancements
+- Boot device and boot order are now kept apart, using HPE's own terms. The boot **device** is the hardware the OS boots from: an HPE NS204 "boot device" (two M.2 NVMe drives in a RAID 1 volume), a RAID logical drive or an NVMe drive. The boot **order** is the UEFI list of boot options the firmware tries in turn (USB, network PXE/HTTP, OS loaders, drives). `get_storage` marks an NS204 with `boot_device`, the descriptions of `get_server_summary` and `get_storage` say which is which, and the guide tells the assistant to answer a "boot device" or "what does it boot from" question from storage and give the order only as extra detail. Before, "what is the boot config" was answered with the order alone (USB, PXE, HTTP entries), without saying that the DL380 boots from its NS204.
+
+---
+
 ## v0.35.3 — 2026-12-10
 
 ### Enhancements

@@ -79,6 +79,8 @@ OneView: oneview_get_appliance, oneview_list_enclosures, oneview_list_server_har
 iLO firmware: ilo_firmware_list_updates (latest version from HPE, steps, minutes); ilo_firmware_update_start to update (the user picks and confirms on a page), then ilo_firmware_update_status for live progress.
 Power cycle with a video: ilo_power_cycle_record_start (one server; the user confirms on a page), then ilo_power_cycle_record_status; the result is an mp4 of the iLO console from power off until the boot settles.
 
+Boot: the boot device (what holds the OS: an HPE NS204 boot device, two M.2 NVMe in RAID 1, a RAID logical drive or an NVMe drive) comes from storage: get_storage (an NS204 is marked boot_device) or com_list_servers_table (storage_controller, storage_controllers). The boot order (the UEFI boot options in the order the firmware tries them: USB, network PXE/HTTP, OS loaders, drives) is `boot_order` in get_server_summary and get_fleet_summary. Answer a "boot device" or "what does it boot from" question with the first, and say the order only as extra detail.
+
 Counts in results are exact: quote them. "unknown" means the source has no data, not that the part is absent. Never guess a value; if no tool covers it, say so."""
 
 # One COM list tool by default: com_list_servers_table, with every hardware filter, group_by and column, instead of also
@@ -377,7 +379,7 @@ async def get_server_summary(server: ServerName, refresh: Refresh = False) -> di
     """Server identity and state: model, product ID, serial, power and POST state, health,
     UID light, BIOS and iLO versions, CPU count/model, total memory, and `os`: whether an OS is
     running and which (name and version when the HPE agent reports it), boot progress (e.g. stuck
-    in POST or BIOS setup) and the UEFI boot order."""
+    in POST or BIOS setup) and `boot_order` (UEFI boot options in the order tried; not the boot device: see get_storage)."""
     return await _ilo_cached(server, "summary", ilo.server_summary, refresh, state=True)
 
 
@@ -426,7 +428,7 @@ async def get_memory(server: ServerName, refresh: Refresh = False) -> dict[str, 
 @mcp.tool(annotations=READ_ONLY)
 async def get_storage(server: ServerName, refresh: Refresh = False) -> dict[str, Any]:
     """Storage subsystems: controllers (model, firmware), physical drives (model, media,
-    capacity, serial, firmware, bay) and logical volumes / RAID."""
+    capacity, serial, firmware, bay) and logical volumes / RAID. An HPE NS204 is marked `boot_device`."""
     return await _ilo_cached(server, "storage", ilo.storage, refresh, state=False)
 
 
